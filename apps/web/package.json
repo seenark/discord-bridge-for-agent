@@ -23,6 +23,7 @@
     "next-themes": "catalog:",
     "react": "catalog:",
     "react-dom": "catalog:",
+    "react-markdown": "^10.1.0",
     "sonner": "catalog:",
     "varlock": "catalog:",
     "vite-plugin-pwa": "^2.0.0",

@@ -1,14 +1,25 @@
 import { Button, buttonVariants } from "@relay/ui/components/button";
 import { cn } from "@relay/ui/lib/utils";
+import { Alert, AlertDescription, AlertTitle } from "@relay/ui/components/alert";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { ShieldAlert } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { z } from "zod";
 
 import { Wordmark } from "@/components/logo";
 import { ApiError, api, resetCsrfToken } from "@/lib/api";
 import { meQueryOptions } from "@/lib/auth";
 
+const LOGIN_ERRORS: Record<string, { title: string; body: string }> = {
+  not_owner: {
+    title: "That Discord account is not the owner",
+    body: "Relay only lets the owner sign in. Switch to the owner account in Discord and try again.",
+  },
+};
+
 export const Route = createFileRoute("/login")({
+  validateSearch: z.object({ error: z.string().optional().catch(undefined) }),
   beforeLoad: async ({ context }) => {
     const me = await context.queryClient.fetchQuery(meQueryOptions).catch(() => null);
     if (me) throw redirect({ to: "/" });
@@ -18,6 +29,13 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   const navigate = useNavigate();
+  const { error } = Route.useSearch();
+  const loginError = error
+    ? (LOGIN_ERRORS[error] ?? {
+        title: "Sign-in failed",
+        body: "Discord did not complete the sign-in. Try again.",
+      })
+    : null;
   const [busy, setBusy] = useState(false);
 
   async function devLogin() {
@@ -45,6 +63,13 @@ function LoginPage() {
         </p>
       </div>
       <div className="flex flex-col gap-3">
+        {loginError && (
+          <Alert variant="destructive">
+            <ShieldAlert />
+            <AlertTitle className="text-sm font-medium">{loginError.title}</AlertTitle>
+            <AlertDescription className="text-sm">{loginError.body}</AlertDescription>
+          </Alert>
+        )}
         <a
           href="/api/auth/login"
           className={cn(buttonVariants({ size: "lg" }), "h-12 w-full justify-center text-base")}

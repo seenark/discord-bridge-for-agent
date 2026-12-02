@@ -1,11 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
 
 import { api } from "./api";
+import type { MeResponse } from "./api-types.gen";
 
-/** Shape of GET /api/auth/me that the shell depends on. */
-export interface Me {
-  csrf_token: string;
-}
+export type Me = MeResponse;
 
 export const meQueryOptions = queryOptions({
   queryKey: ["auth", "me"],

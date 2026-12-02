@@ -1,7 +1,5 @@
-// OWNER: Discord agent. Implement every method in this file, its store
-// queries in store_intake.go next to it (package core), and migrations in
-// internal/store/migrations/0300-0399. The Discord side (internal/discordside)
-// calls these; it never touches the store.
+// Intake: the Core side of the Discord agent's work. The Discord side
+// (internal/discordside) calls these; it never touches the store.
 //
 // Contract highlights (docs/specs/relay.md, "Intake rules"):
 //   - Message ids that created or were appended to a job are recorded in
@@ -14,6 +12,7 @@ package core
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/seenark/discord-bridge-for-agent/apps/server/internal/domain"
@@ -43,7 +42,25 @@ type Bundle struct {
 
 // CreateJob stores a new job from a bundle and audits it.
 func (s *Service) CreateJob(ctx context.Context, b Bundle) (domain.Job, error) {
-	return domain.Job{}, ErrNotImplemented
+	if b.Source.ChannelID == "" || b.Source.MessageID == "" || b.Mentioner.ID == "" {
+		return domain.Job{}, Invalid("a job needs a source channel, a source message and a mentioner")
+	}
+	if b.Source.Kind != domain.SourceKindMention && b.Source.Kind != domain.SourceKindSendToAgent {
+		return domain.Job{}, Invalid("unknown job source kind %q", b.Source.Kind)
+	}
+	state := domain.JobStateAwaitingProject
+	if b.ProjectRepo != "" {
+		next, ok := domain.Next(state, domain.JobEventPickProject)
+		if !ok {
+			return domain.Job{}, Conflict("a job cannot start with a project from %s", state)
+		}
+		state = next
+	}
+	id, err := s.insertJob(ctx, b, state)
+	if err != nil {
+		return domain.Job{}, fmt.Errorf("create job: %w", err)
+	}
+	return s.intakeJob(ctx, id)
 }
 
 // FollowUp is one more message from the mentioner for an open job.
@@ -58,7 +75,10 @@ type FollowUp struct {
 // AppendUpdate adds a follow-up to a job in an open state and records the
 // message id as seen.
 func (s *Service) AppendUpdate(ctx context.Context, jobID domain.JobID, f FollowUp) error {
-	return ErrNotImplemented
+	if f.MessageID == "" {
+		return Invalid("a follow-up needs a message id")
+	}
+	return s.insertUpdate(ctx, jobID, f)
 }
 
 // FollowUpTarget says what to do with a new message from a mentioner who
@@ -75,18 +95,36 @@ type FollowUpTarget struct {
 
 // FindFollowUpTarget looks up the latest job by mentionerID in channelID.
 func (s *Service) FindFollowUpTarget(ctx context.Context, channelID, mentionerID string) (FollowUpTarget, error) {
-	return FollowUpTarget{}, ErrNotImplemented
+	settings, err := s.Settings(ctx)
+	if err != nil {
+		return FollowUpTarget{}, err
+	}
+	window := settings.FollowUpWindow()
+	if window <= 0 {
+		return FollowUpTarget{}, nil
+	}
+	job, err := s.latestJobBy(ctx, channelID, mentionerID)
+	if err != nil || job == nil {
+		return FollowUpTarget{}, err
+	}
+	if s.clock.Now().Sub(job.CreatedAt) > window {
+		return FollowUpTarget{}, nil
+	}
+	if job.State.AcceptsFollowUp() {
+		return FollowUpTarget{Open: job}, nil
+	}
+	return FollowUpTarget{Previous: job}, nil
 }
 
 // MessageSeen reports whether a Discord message id already created or was
 // appended to a job.
 func (s *Service) MessageSeen(ctx context.Context, messageID string) (bool, error) {
-	return false, ErrNotImplemented
+	return s.messageSeen(ctx, messageID)
 }
 
 // MappingForChannel returns the project mapping for a channel id, or nil
 // when the channel has none. The Discord side passes the parent channel id
 // for threads and forum posts.
 func (s *Service) MappingForChannel(ctx context.Context, channelID string) (*domain.ChannelMapping, error) {
-	return nil, ErrNotImplemented
+	return s.mappingByChannel(ctx, channelID)
 }

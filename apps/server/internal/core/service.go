@@ -38,6 +38,9 @@ type Service struct {
 
 	// settings is the cached settings row; nil means "load on next read".
 	settings atomic.Pointer[domain.Settings]
+
+	// owner holds the in-memory API key failure limiter (owner.go).
+	owner ownerMem
 }
 
 func New(d Deps) *Service {
