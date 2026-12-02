@@ -1,0 +1,3 @@
+# Runtime settings live in SQLite, not a YAML file
+
+Settings the owner edits in the web UI (allowlist, project mapping, timings, pause switch, retention) are stored in SQLite and take effect immediately, with each change written to the audit log. Boot-time values (tokens, owner ID, ports, paths) come from env or Docker secrets and are never shown in the UI. This replaces the earlier plan of a YAML file as source of truth with UI write-back and hot reload, which would have meant losing comments on rewrite, file watching, and two writers racing on one file. Config is no longer diffable in git; an export/import JSON action covers backup and migration.
