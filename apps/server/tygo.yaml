@@ -1,0 +1,28 @@
+# Generates apps/web/src/lib/api-types.gen.ts. Run through `mise run gen`,
+# which concatenates .gen/domain.ts and .gen/api.ts into the final file.
+packages:
+  - path: "github.com/seenark/discord-bridge-for-agent/apps/server/internal/domain"
+    output_path: ".gen/domain.ts"
+    exclude_files: ["categories.go", "discord.go"]
+    type_mappings:
+      time.Time: string
+    optional_type: "null"
+    enum_style: union
+  - path: "github.com/seenark/discord-bridge-for-agent/apps/server/internal/api"
+    output_path: ".gen/api.ts"
+    type_mappings:
+      time.Time: string
+      domain.JobID: JobID
+      domain.LeaseID: LeaseID
+      domain.JobState: JobState
+      domain.SourceKind: SourceKind
+      domain.User: User
+      domain.JobSource: JobSource
+      domain.Artifact: Artifact
+      domain.Settings: Settings
+      domain.Category: Category
+      domain.ChannelMapping: ChannelMapping
+      domain.AuditEntry: AuditEntry
+      domain.Scope: Scope
+    optional_type: "null"
+    enum_style: union

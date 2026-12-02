@@ -31,3 +31,11 @@ docker-compose.yml
 local.db
 local.db-*
 .data
+
+# Relay
+data
+compose.yaml
+apps/server/bin
+apps/server/.gen
+.beads
+.codegraph

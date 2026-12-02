@@ -128,16 +128,16 @@ Relay is a self-hosted service that watches the company server for mentions of t
 - Tables: settings, channel mappings, categories, jobs, job updates (follow-ups), attachments, decision requests, results, seen Discord message IDs (dedupe), sessions, API keys with their known IPs, audit log.
 - Runtime settings live in SQLite, not a YAML file (ADR 0004). Defaults:
 
-| Setting | Default |
-|---|---|
-| debounce | 60 s |
-| typing extension | 10 s past the last typing event |
-| debounce hard cap | 5 min after the mention |
-| follow-up window | 10 min after job creation |
-| lease | 30 min |
-| timeline size | 50 messages |
-| retention | 30 days |
-| paused | false |
+| Setting           | Default                         |
+| ----------------- | ------------------------------- |
+| debounce          | 60 s                            |
+| typing extension  | 10 s past the last typing event |
+| debounce hard cap | 5 min after the mention         |
+| follow-up window  | 10 min after job creation       |
+| lease             | 30 min                          |
+| timeline size     | 50 messages                     |
+| retention         | 30 days                         |
+| paused            | false                           |
 
 ### Job state machine
 
@@ -167,9 +167,9 @@ stalled --owner closes--> skipped
 - A message counts as a mention when its mentioned users include the owner, or its mentioned roles intersect the owner's roles in that guild (fetched over REST and cached briefly). Reply-pings arrive as user mentions. `@everyone`/`@here` do not count. Bot authors and the owner are ignored. Message edits are not events: the timeline is fetched live when the window closes.
 - Mapping lookup uses the channel, or the parent channel for threads and forum posts. No mapping: ignore. Paused: ignore and write an audit entry.
 - Debounce key is (channel, mentioner). The deadline starts at mention + debounce and is pushed out by each message from the mentioner in that channel (to now + debounce) and each typing event from them (to now + typing extension), never beyond mention + hard cap. A second mention by the same person inside an open window just resets it.
-- When the window closes, Relay fetches the latest *timeline size* messages of the channel and walks the reply chain of the mention, renders a Markdown timeline (author display name, timestamp, a marker on the mention, attachment and embed placeholders, URLs kept), downloads attachments, and creates one job per mentioner.
+- When the window closes, Relay fetches the latest _timeline size_ messages of the channel and walks the reply chain of the mention, renders a Markdown timeline (author display name, timestamp, a marker on the mention, attachment and embed placeholders, URLs kept), downloads attachments, and creates one job per mentioner.
 - Dedupe: message IDs that created or were appended to a job are recorded; a message already recorded is ignored.
-- Follow-up: for *follow-up window* after creation, a new message from the mentioner in the same channel (a new mention included) is appended to the job as an update with its attachments while the job is `awaiting_project`, `pending`, `claimed` or `needs_decision`. Otherwise a new job is created with `previous_job_id` set, and its timeline is built normally.
+- Follow-up: for _follow-up window_ after creation, a new message from the mentioner in the same channel (a new mention included) is appended to the job as an update with its attachments while the job is `awaiting_project`, `pending`, `claimed` or `needs_decision`. Otherwise a new job is created with `previous_job_id` set, and its timeline is built normally.
 
 ### Send to Agent
 
@@ -189,15 +189,15 @@ stalled --owner closes--> skipped
 - Failed authentication is limited to 10 per minute per client IP, then 429 for that minute.
 - Tool contract:
 
-| Tool | Input | Output / effect |
-|---|---|---|
-| `claim_job` | none | `{ "job": null }` or `{ "job": { "id": 123, "lease_id": "…", "lease_expires_at": "…", "category_hint": null } }`; marks `claimed` |
-| `get_job` | `job_id` | full job (below) |
-| `get_attachment` | `job_id`, `attachment_id` | image content (base64 with mime type) |
-| `report_progress` | `lease_id`, `note` | `{ "lease_expires_at": "…" }` |
-| `request_decision` | `lease_id`, `question`, `options[]` | job to `needs_decision`, lease released |
-| `submit_result` | `lease_id`, `category`, `confidence` (0–1), `summary`, `artifacts[]` (`{ "kind": "branch" \| "pr" \| "commit" \| "link", "url"?, "label" }`), `draft_reply` | job to `awaiting_approval` |
-| `skip_job` | `lease_id`, `reason`, `category`? | job to `skipped` |
+| Tool               | Input                                                                                                                                                       | Output / effect                                                                                                                   |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `claim_job`        | none                                                                                                                                                        | `{ "job": null }` or `{ "job": { "id": 123, "lease_id": "…", "lease_expires_at": "…", "category_hint": null } }`; marks `claimed` |
+| `get_job`          | `job_id`                                                                                                                                                    | full job (below)                                                                                                                  |
+| `get_attachment`   | `job_id`, `attachment_id`                                                                                                                                   | image content (base64 with mime type)                                                                                             |
+| `report_progress`  | `lease_id`, `note`                                                                                                                                          | `{ "lease_expires_at": "…" }`                                                                                                     |
+| `request_decision` | `lease_id`, `question`, `options[]`                                                                                                                         | job to `needs_decision`, lease released                                                                                           |
+| `submit_result`    | `lease_id`, `category`, `confidence` (0–1), `summary`, `artifacts[]` (`{ "kind": "branch" \| "pr" \| "commit" \| "link", "url"?, "label" }`), `draft_reply` | job to `awaiting_approval`                                                                                                        |
+| `skip_job`         | `lease_id`, `reason`, `category`?                                                                                                                           | job to `skipped`                                                                                                                  |
 
 - `get_job` returns:
 
@@ -205,7 +205,14 @@ stalled --owner closes--> skipped
 {
   "id": 123,
   "state": "claimed",
-  "source": { "kind": "mention", "guild_id": "…", "channel_id": "…", "channel_name": "#backend", "message_id": "…", "url": "https://discord.com/channels/…" },
+  "source": {
+    "kind": "mention",
+    "guild_id": "…",
+    "channel_id": "…",
+    "channel_name": "#backend",
+    "message_id": "…",
+    "url": "https://discord.com/channels/…"
+  },
   "mentioner": { "id": "…", "name": "Somchai" },
   "project": { "repo": "acme/api" },
   "previous_job_id": null,
@@ -215,7 +222,9 @@ stalled --owner closes--> skipped
     "updates": [{ "at": "…", "markdown": "…" }],
     "links": ["https://…"]
   },
-  "attachments": [{ "id": "att_1", "filename": "error.png", "content_type": "image/png", "size": 48211 }],
+  "attachments": [
+    { "id": "att_1", "filename": "error.png", "content_type": "image/png", "size": 48211 }
+  ],
   "decisions": [{ "question": "…", "options": ["…"], "answer": "…" }],
   "categories": [{ "name": "bug_fix", "description": "…", "playbook": "…" }]
 }

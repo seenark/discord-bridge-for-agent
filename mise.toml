@@ -1,3 +1,51 @@
 [tools]
 bun = "1.4.4"
 go = "1.27.4"
+
+[tasks.dev]
+description = "Run the Go server (dev mode) and the web dev server together"
+depends = ["dev:server", "dev:web"]
+
+[tasks."dev:server"]
+description = "Run the Go server with RELAY_DEV=1 on :8080 (data in ./data)"
+dir = "apps/server"
+env = { RELAY_DEV = "1", DATA_DIR = "{{config_root}}/data", PORT = "8080" }
+run = "go run ./cmd/relay"
+
+[tasks."dev:web"]
+description = "Run the web dev server (proxies /api, /mcp, /healthz to :8080)"
+run = "bun run dev:web"
+
+[tasks.seed]
+description = "Insert demo jobs into the dev database"
+dir = "apps/server"
+env = { RELAY_DEV = "1", DATA_DIR = "{{config_root}}/data" }
+run = "go run ./cmd/relay seed"
+
+[tasks.build]
+description = "Build the web app, embed it in the server, build apps/server/bin/relay"
+run = [
+  "bun run build",
+  "find apps/server/internal/webui/dist -mindepth 1 ! -name .gitkeep -delete",
+  "cp -R apps/web/dist/. apps/server/internal/webui/dist/",
+  "cd apps/server && go build -trimpath -o bin/relay ./cmd/relay",
+]
+
+[tasks.check]
+description = "go vet plus the web checks"
+run = ["cd apps/server && go vet ./...", "bun run check"]
+
+[tasks.test]
+description = "Run the Go tests"
+dir = "apps/server"
+run = "go test ./..."
+
+[tasks.gen]
+description = "Generate apps/web/src/lib/api-types.gen.ts from the Go api and domain packages"
+dir = "apps/server"
+run = [
+  "go run github.com/gzuidhof/tygo@v0.2.21 generate",
+  "mkdir -p ../web/src/lib",
+  "sh -c 'cat .gen/domain.ts .gen/api.ts > ../web/src/lib/api-types.gen.ts'",
+  "cd ../.. && bunx vp fmt apps/web/src/lib/api-types.gen.ts",
+]

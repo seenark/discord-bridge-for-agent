@@ -1,0 +1,17 @@
+# Relay: one container, one data volume. Cloudflare Tunnel reaches 127.0.0.1:8080.
+services:
+  relay:
+    build: .
+    image: relay:latest
+    platform: linux/amd64
+    env_file: .env
+    environment:
+      DATA_DIR: /data
+    volumes:
+      - relay-data:/data
+    ports:
+      - "127.0.0.1:8080:8080"
+    restart: unless-stopped
+
+volumes:
+  relay-data:

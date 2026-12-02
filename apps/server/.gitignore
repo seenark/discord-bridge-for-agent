@@ -1,0 +1,8 @@
+/.gen/
+/bin/
+# The embedded SPA is copied into internal/webui/dist by `mise run build`;
+# only .gitkeep is committed. The repo root ignores every dist directory, so
+# re-include this one first.
+!/internal/webui/dist/
+/internal/webui/dist/*
+!/internal/webui/dist/.gitkeep
