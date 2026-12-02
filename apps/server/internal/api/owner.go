@@ -47,8 +47,10 @@ type JobSummary struct {
 	Category      string           `json:"category"`
 	Summary       string           `json:"summary"` // from the result; empty before submit_result
 	Confidence    *float64         `json:"confidence"`
-	SkipReason    string           `json:"skip_reason"`
-	PostError     string           `json:"post_error"`
+	// Artifacts come from the result; empty before submit_result.
+	Artifacts  []domain.Artifact `json:"artifacts"`
+	SkipReason string            `json:"skip_reason"`
+	PostError  string            `json:"post_error"`
 	// Question is the open decision request's question, when state is needs_decision.
 	Question  string    `json:"question"`
 	CreatedAt time.Time `json:"created_at"`
@@ -113,7 +115,9 @@ type ResultView struct {
 	Summary    string            `json:"summary"`
 	Artifacts  []domain.Artifact `json:"artifacts"`
 	DraftReply string            `json:"draft_reply"`
-	CreatedAt  time.Time         `json:"created_at"`
+	// ApprovedReply is the owner's last edited text once approval was attempted; empty before that.
+	ApprovedReply string    `json:"approved_reply"`
+	CreatedAt     time.Time `json:"created_at"`
 }
 
 // JobDetail is GET /api/jobs/:id and the response of every job action.

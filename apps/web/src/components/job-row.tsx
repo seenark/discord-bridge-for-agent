@@ -2,6 +2,7 @@ import { cn } from "@relay/ui/lib/utils";
 import { Link } from "@tanstack/react-router";
 import { ExternalLink, Hash } from "lucide-react";
 
+import { ArtifactChip } from "@/components/job/result-panel";
 import { JobStateBadge } from "@/components/job-state-badge";
 import type { JobSummary } from "@/lib/api-types.gen";
 import { humanize, timeAgo } from "@/lib/format";
@@ -62,6 +63,16 @@ export function JobRow({ job, className }: { job: JobSummary; className?: string
           {note.label && <span className="font-medium">{note.label}: </span>}
           {note.text}
         </p>
+      )}
+
+      {job.artifacts.length > 0 && (
+        <ul className="relative z-10 flex flex-wrap gap-2" aria-label="Artifacts">
+          {job.artifacts.map((a, i) => (
+            <li key={`${a.kind}-${a.url ?? a.label}-${i}`} className="max-w-full">
+              <ArtifactChip artifact={a} />
+            </li>
+          ))}
+        </ul>
       )}
 
       <div className="text-muted-foreground flex items-center gap-3 text-[length:var(--text-meta)]">

@@ -342,7 +342,7 @@ func (s *Service) listJobSummaries(ctx context.Context, states []domain.JobState
 		where = append(where, "jobs.id < ?")
 		args = append(args, beforeID)
 	}
-	q := `SELECT ` + jobColsQualified + `, r.summary, r.confidence,
+	q := `SELECT ` + jobColsQualified + `, r.summary, r.confidence, r.artifacts_json,
 		(SELECT d.question FROM decision_requests d WHERE d.job_id = jobs.id AND d.answer IS NULL ORDER BY d.id DESC LIMIT 1)
 		FROM jobs LEFT JOIN results r ON r.job_id = jobs.id`
 	if len(where) > 0 {
@@ -361,15 +361,21 @@ func (s *Service) listJobSummaries(ctx context.Context, states []domain.JobState
 		var (
 			summary  sql.NullString
 			conf     sql.NullFloat64
+			arts     sql.NullString
 			question sql.NullString
 		)
-		// jobCols fields followed by the three joined columns.
-		j, err := scanJobWith(rows, &summary, &conf, &question)
+		// jobCols fields followed by the four joined columns.
+		j, err := scanJobWith(rows, &summary, &conf, &arts, &question)
 		if err != nil {
 			return nil, err
 		}
 		sum := summaryOf(j)
 		sum.Summary = summary.String
+		if arts.Valid {
+			if err := json.Unmarshal([]byte(arts.String), &sum.Artifacts); err != nil {
+				return nil, fmt.Errorf("job %d artifacts: %w", j.ID, err)
+			}
+		}
 		if conf.Valid {
 			sum.Confidence = &conf.Float64
 		}
@@ -397,6 +403,7 @@ func summaryOf(j domain.Job) api.JobSummary {
 	return api.JobSummary{
 		ID: j.ID, State: j.State, Source: j.Source, Mentioner: j.Mentioner, ProjectRepo: j.ProjectRepo,
 		PreviousJobID: j.PreviousJobID, Category: j.Category, SkipReason: j.SkipReason, PostError: j.PostError,
+		Artifacts: []domain.Artifact{},
 		CreatedAt: j.CreatedAt, UpdatedAt: j.UpdatedAt,
 	}
 }
@@ -461,8 +468,9 @@ func (s *Service) jobDetail(ctx context.Context, q store.DBTX, id domain.JobID) 
 		d.Summary = res.Summary
 		conf := res.Confidence
 		d.Confidence = &conf
+		d.Artifacts = res.Artifacts
 		d.Result = &api.ResultView{Category: res.Category, Confidence: res.Confidence, Summary: res.Summary,
-			Artifacts: res.Artifacts, DraftReply: res.DraftReply, CreatedAt: res.CreatedAt}
+			Artifacts: res.Artifacts, DraftReply: res.DraftReply, ApprovedReply: res.ApprovedReply, CreatedAt: res.CreatedAt}
 	}
 	return d, nil
 }

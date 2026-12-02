@@ -66,7 +66,7 @@ const codepoints = (s: string) => [...s].length;
 
 function ReplyPanel({ job }: { job: JobDetail }) {
   const result = job.result!;
-  const [text, setText] = useState(result.draft_reply);
+  const [text, setText] = useState(result.approved_reply || result.draft_reply);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
   const approve = useJobAction<{ text: string }>(job.id, "approve", (updated) =>

@@ -1,112 +1,83 @@
-# relay
+# Relay
 
-This project was created with [Better-T-Stack](https://github.com/AmanVarshney01/create-better-t-stack), a modern TypeScript stack that combines React, TanStack Router, and more.
+Relay turns Discord requests into jobs for a coding agent. A teammate mentions the owner in a mapped channel, or the owner runs **Send to Agent** on a message. Relay bundles the conversation into a job. The agent (an Orca bot) claims it over MCP, works on it, and submits a draft reply. The owner approves the draft in the web app, and only then does Relay post it to Discord.
 
-## Features
+One Go binary serves the API, the MCP endpoint, the Discord bot and the embedded web app. State lives in one SQLite file. Terms are defined in [GLOSSARY.md](GLOSSARY.md).
 
-- **TypeScript** - For type safety and improved developer experience
-- **TanStack Router** - File-based routing with full type safety
-- **TailwindCSS** - Utility-first CSS for rapid UI development
-- **Shared UI package** - shadcn/ui primitives live in `packages/ui`
-- **PWA** - Progressive Web App support
-- **Vite+** - Unified Vite toolchain, workspace task runner, linting, and formatting
+## Try it locally in 2 minutes
 
-## Getting Started
+No Discord account is needed. Dev mode skips Discord and logs "posts" instead of sending them.
 
-First, install the dependencies:
-
-```bash
+```sh
+mise install        # Go and Bun at the pinned versions
 bun install
+mise run dev        # Go server on :8080 + web dev server on :3001
 ```
 
-Then, run the development server:
+1. Open <http://localhost:3001>. If another project already holds `:3001`, Vite picks the next free port and prints it.
+2. Click **Dev login**.
+3. In a second terminal, run `mise run seed`. It inserts demo jobs, one per interesting state.
+4. Reload the Jobs page. Open a job, read its timeline, then approve or discard a draft, answer a decision, or set a project.
+5. Open **Keys**, **Settings** and **Audit** to see the rest.
 
-```bash
-bun run dev
+Dev data lives in `./data`. Delete that directory to start over.
+
+### Call the MCP endpoint locally
+
+1. In the web app, open **Keys** and create an API key. Grant `jobs:read` and `jobs:work`. The key (`rly_...`) is shown once.
+2. Point an MCP client at the streamable-HTTP endpoint with a Bearer header:
+
+```json
+{
+  "mcpServers": {
+    "relay": {
+      "type": "http",
+      "url": "http://localhost:8080/mcp",
+      "headers": { "Authorization": "Bearer rly_..." }
+    }
+  }
+}
 ```
 
-Open [http://localhost:3001](http://localhost:3001) in your browser to see the web application.
+Or check the key with curl:
 
-## UI Customization
-
-React web apps in this stack share shadcn/ui primitives through `packages/ui`.
-
-- Change design tokens and global styles in `packages/ui/src/styles/globals.css`
-- Update shared primitives in `packages/ui/src/components/*`
-- Adjust shadcn aliases or style config in `packages/ui/components.json` and `apps/web/components.json`
-
-### Add more shared components
-
-Run this from the project root to add more primitives to the shared UI package:
-
-```bash
-npx shadcn@latest add accordion dialog popover sheet table -c packages/ui
+```sh
+curl -s http://localhost:8080/mcp \
+  -H 'Authorization: Bearer rly_...' \
+  -H 'Content-Type: application/json' \
+  -H 'Accept: application/json, text/event-stream' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"curl","version":"0"}}}'
 ```
 
-Import shared components like this:
+A missing, unknown, revoked or expired key gets 401. The tools are `claim_job`, `get_job`, `get_attachment`, `report_progress`, `request_decision`, `submit_result` and `skip_job`. Cookies are ignored on `/mcp`.
 
-```tsx
-import { Button } from "@relay/ui/components/button";
-```
-
-### Add app-specific blocks
-
-If you want to add app-specific blocks instead of shared primitives, run the shadcn CLI from `apps/web`.
-
-## Environment Configuration
-
-Each app owns its environment schema in `.env.schema`. Varlock generates `src/env.ts` during installation; run `bun run env:generate` after changing a schema. Commit schemas, and keep secrets in ignored env files or your deployment platform.
-
-Import the generated `ENV` accessor in application code. Shared database and auth packages receive configuration or initialized clients from the application. See [Varlock's monorepo guide](https://varlock.dev/guides/monorepos/).
-
-Bun's automatic env loading is disabled in `bunfig.toml`; the framework integration or server bootstrap loads Varlock. Node deployments must include Varlock and its dependencies alongside the app schema.
-
-Run standalone Node/Bun tools that use Varlock from the owning app directory so they load that app's schema and env files. `env:generate` only generates TypeScript files; it does not initialize environment values in a subsequent command.
-
-## Deployment
-
-### Docker Compose
-
-- Target: web
-- Config: `docker-compose.yml` (app Dockerfiles live in `apps/*/Dockerfile`)
-- Build images: bun run docker:build
-- Start: bun run docker:up
-- Logs: bun run docker:logs
-- Stop: bun run docker:down
-
-Environment variables are read from each app's `.env` file (baked into web builds for public variables) and overridden in `docker-compose.yml` for container networking.
-
-For more details, see the guide on [Deploying with Docker Compose](https://www.better-t-stack.dev/docs/guides/docker).
-
-## Git Hooks and Formatting
-
-- Optional native Vite+ hooks: `bun run hooks:setup`
-- Docs: [Vite+ commit hooks](https://viteplus.dev/guide/commit-hooks)
-- Run checks: `bun run check`
-
-## Project Structure
+## Repo layout
 
 ```
-relay/
-├── apps/
-│   ├── web/         # Frontend application (React + TanStack Router)
-├── packages/
-│   ├── ui/          # Shared shadcn/ui components and styles
+apps/server   Go server: cmd/relay, internal/{core,httpapi,mcpserver,discordside,store,...}
+apps/web      React + TanStack Router SPA (embedded into the Go binary on build)
+packages/ui   shared shadcn/ui primitives
+docs/         spec, architecture, ADRs, setup
+Dockerfile    one image: web build, Go build, distroless runtime (linux/amd64)
+compose.yaml  one container, one data volume, port on 127.0.0.1:8080
+mise.toml     tool versions and tasks
 ```
 
-## Available Scripts
+## Commands
 
-- `bun run dev`: Start all applications in development mode
-- `bun run build`: Build all applications
-- `bun run dev:web`: Start only the web application
-- `bun run check-types`: Check TypeScript types across all apps
-- `bun run check`: Run Vite+ format/lint checks and workspace TypeScript checks
-- `bun run lint`: Run Vite+ lint checks
-- `bun run format`: Run Vite+ formatting
-- `bun run staged`: Run Vite+ checks against staged files
-- `bun run hooks:setup`: Install Vite+ native Git hooks with `vp config`
-- `cd apps/web && bun run generate-pwa-assets`: Generate PWA assets
-- `bun run docker:build`: Build the Docker Compose images
-- `bun run docker:up`: Build and start the Docker Compose stack
-- `bun run docker:logs`: Tail logs from the Docker Compose stack
-- `bun run docker:down`: Stop the Docker Compose stack
+| Command          | What it does                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| `mise run dev`   | Go server (`RELAY_DEV=1`, `:8080`, data in `./data`) and web dev server (`:3001`) together |
+| `mise run seed`  | Insert demo jobs into the dev database                                                     |
+| `mise run test`  | `go test ./...` in `apps/server`                                                           |
+| `mise run check` | `go vet ./...` plus the web format, lint and type checks                                   |
+| `mise run build` | Build the web app, embed it, and build `apps/server/bin/relay`                             |
+| `mise run gen`   | Regenerate `apps/web/src/lib/api-types.gen.ts` from the Go `api` and `domain` packages     |
+
+## Docs
+
+- [Spec](docs/specs/relay.md): product behaviour, state machine, user stories, unverified risks.
+- [Architecture](docs/architecture.md): packages, contracts, owner HTTP API, dev mode.
+- [GLOSSARY.md](GLOSSARY.md): vocabulary.
+- [ADRs](docs/adr): decisions and their reasons.
+- [Production setup](docs/setup.md): Discord application, Docker, Cloudflare Tunnel, Orca bot.

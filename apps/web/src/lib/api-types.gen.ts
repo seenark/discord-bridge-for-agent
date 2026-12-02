@@ -552,6 +552,10 @@ export interface JobSummary {
   category: string;
   summary: string; // from the result; empty before submit_result
   confidence: number /* float64 */ | null;
+  /**
+   * Artifacts come from the result; empty before submit_result.
+   */
+  artifacts: Artifact[];
   skip_reason: string;
   post_error: string;
   /**
@@ -625,6 +629,10 @@ export interface ResultView {
   summary: string;
   artifacts: Artifact[];
   draft_reply: string;
+  /**
+   * ApprovedReply is the owner's last edited text once approval was attempted; empty before that.
+   */
+  approved_reply: string;
   created_at: string;
 }
 /**

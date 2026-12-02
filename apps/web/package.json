@@ -31,7 +31,6 @@
   },
   "devDependencies": {
     "@relay/config": "workspace:*",
-    "@tanstack/react-router-devtools": "^1.167.3",
     "@tanstack/router-plugin": "^1.169.0",
     "@types/node": "catalog:",
     "@types/react": "catalog:",
