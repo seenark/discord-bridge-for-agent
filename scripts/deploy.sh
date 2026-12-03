@@ -30,14 +30,19 @@ if [[ -z $sha ]]; then
     [[ -n $run ]] && break
     sleep 3
   done
-  if [[ -n $run && ${run#* } != completed ]]; then
-    echo "waiting for the image build of ${head:0:7} (run ${run% *})"
+  if [[ -n $run ]]; then
+    # Exits non-zero (and stops the deploy) if HEAD's build failed.
+    [[ ${run#* } == completed ]] || echo "waiting for the image build of ${head:0:7} (run ${run% *})"
     gh run watch "${run% *}" --exit-status --interval 10 >/dev/null
+    sha=$head
+  else
+    sha=$(gh run list --workflow "$workflow" --branch main --status success --limit 1 --json headSha -q '.[0].headSha')
+    [[ -n $sha ]] || { echo "no successful image build on main" >&2; exit 1; }
+    echo "origin/main ${head:0:7} has no image of its own (docs-only?); deploying ${sha:0:7}"
   fi
-  sha=$(gh run list --workflow "$workflow" --branch main --status success --limit 1 --json headSha -q '.[0].headSha')
-  [[ -n $sha ]] || { echo "no successful image build on main" >&2; exit 1; }
-  [[ $sha == "$head" ]] || echo "origin/main ${head:0:7} has no image of its own (docs-only?); deploying ${sha:0:7}"
 fi
+# CI tags images with the full sha; accept a short one.
+sha=$(git rev-parse --verify --quiet "$sha^{commit}") || { echo "unknown commit; try git fetch" >&2; exit 1; }
 
 echo "deploying ${sha:0:7} to $DEPLOY_HOST:$DEPLOY_DIR"
 ssh "$DEPLOY_HOST" bash -s -- "$DEPLOY_DIR" "$sha" <<'REMOTE'
@@ -46,7 +51,10 @@ dir=$1 sha=$2
 cd ~/"$dir"
 project=$(basename "$PWD")
 
-# Back up the data volume first; keep the five newest backups.
+# Pull before touching anything, so a missing image leaves the running version alone.
+RELAY_TAG=$sha docker compose pull -q relay
+
+# Back up the data volume; keep the five newest backups.
 mkdir -p ~/backups
 docker run --rm -v "${project}_relay-data:/data:ro" -v ~/backups:/b alpine \
   tar czf "/b/${project}-$(date +%Y%m%d-%H%M%S).tgz" -C /data .
@@ -57,7 +65,6 @@ if grep -q '^RELAY_TAG=' .env; then
 else
   echo "RELAY_TAG=$sha" >> .env
 fi
-docker compose pull -q relay
 docker compose up -d relay
 
 port=$(sed -n 's/^RELAY_PORT=//p' .env); port=${port:-8080}
