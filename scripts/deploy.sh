@@ -22,10 +22,17 @@ sha=${1:-}
 if [[ -z $sha ]]; then
   git fetch -q origin main
   head=$(git rev-parse origin/main)
-  run=$(gh run list --workflow "$workflow" --commit "$head" --limit 1 --json databaseId,status -q '.[0] | select(.status != "completed") | .databaseId')
-  if [[ -n $run ]]; then
-    echo "waiting for the image build of ${head:0:7} (run $run)"
-    gh run watch "$run" --exit-status --interval 10 >/dev/null
+  # A push registers its build a few seconds late; give it ~30s to show up.
+  # Docs-only pushes never get a build (paths-ignore), so none appears for them.
+  run=
+  for _ in $(seq 10); do
+    run=$(gh run list --workflow "$workflow" --commit "$head" --limit 1 --json databaseId,status -q '.[] | "\(.databaseId) \(.status)"')
+    [[ -n $run ]] && break
+    sleep 3
+  done
+  if [[ -n $run && ${run#* } != completed ]]; then
+    echo "waiting for the image build of ${head:0:7} (run ${run% *})"
+    gh run watch "${run% *}" --exit-status --interval 10 >/dev/null
   fi
   sha=$(gh run list --workflow "$workflow" --branch main --status success --limit 1 --json headSha -q '.[0].headSha')
   [[ -n $sha ]] || { echo "no successful image build on main" >&2; exit 1; }
