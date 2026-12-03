@@ -1,33 +1,31 @@
 # Relay
 
-Discord → agent bridge. See `GLOSSARY.md` for vocabulary and `docs/adr/` for decisions.
+Discord → agent bridge: mentions of the owner become jobs that an MCP agent works, and replies reach Discord only after the owner approves them. Vocabulary: `GLOSSARY.md`. Decisions: `docs/adr/`. Product behaviour: `docs/specs/relay.md`.
 
 ## Working with the owner
 
-- Reply to the owner in Thai. Code, identifiers, commits, docs and tickets stay in English.
-- Every piece of work follows this flow, in order. Never skip or merge steps unless the owner explicitly says so:
-  1. **Grill** (`grill-with-docs`): settle decisions round by round; update `GLOSSARY.md` and `docs/adr/` as terms and decisions resolve.
-  2. **Spec** (`to-spec`): write the spec and let the owner review it.
-  3. **Tickets** (`to-tickets`): split the approved spec into tracer-bullet tickets in beads.
-  4. **Implement** (`implement`): build ticket by ticket.
-- Do not write code before step 4, and do not start the next step until the owner says to.
+- Reply to the owner in Thai. Code, identifiers, commits, docs and tickets are English.
+- Work passes four gates in order; the owner opens each one, and only the owner can waive one:
+  1. **Grill** (`grill-with-docs`): settle decisions round by round, recording terms in `GLOSSARY.md` and decisions in `docs/adr/` as they resolve.
+  2. **Spec** (`to-spec`): the owner reviews it.
+  3. **Tickets** (`to-tickets`): tracer-bullet tickets in beads, from the approved spec.
+  4. **Implement** (`implement`): ticket by ticket. Code starts here.
+
+## Code
+
+- Server changes: read `docs/architecture.md` first (package layout, Core service contract, owner HTTP endpoints, dev mode, `testkit` seams).
+- `apps/web/src/lib/api-types.gen.ts` is generated from `apps/server/internal/api`; run `mise run gen` after changing those types.
+- Done means `mise run test` and `mise run check` are green. CI only builds the image, so these local runs are the only gate. Other tasks: `mise tasks`.
 
 ## Agent skills
 
-### Issue tracker
-
-Issues live in beads (`bd` CLI, `.beads/`); specs are files in `docs/specs/` linked from an epic. See `docs/agents/issue-tracker.md`.
-
-### Triage labels
-
-Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) applied as beads labels. See `docs/agents/triage-labels.md`.
-
-### Domain docs
-
-Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+- **Issue tracker**: beads (`bd`, `.beads/`); specs are files in `docs/specs/` linked from an epic. See `docs/agents/issue-tracker.md`.
+- **Triage labels**: default five roles (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) as beads labels. See `docs/agents/triage-labels.md`.
+- **Domain docs**: single-context, `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/domain.md`.
 
 ## Deployment
 
-CI (`.github/workflows/docker.yml`) builds the image on every push to `main` and pushes it to Docker Hub as `hadesgod/discord-relay:latest` and `:<sha>`. CI runs no tests; run `mise run test` and `mise run check` locally before pushing.
-
-Deploy with `mise run deploy` (newest `main` commit with a green image build; waits for a running build) or `mise run deploy <sha>` (pin or roll back). It backs up the data volume, pins `RELAY_TAG`, restarts the container and checks `/healthz` on the host and the public URL. The script is `scripts/deploy.sh`; it reads the host from the git-ignored `.env.deploy.local`. Host details, manual steps and recovery are in the git-ignored `docs/homelab.local.md`; read it when a deploy fails, and never copy either file's contents into tracked files.
+- Deploy: `mise run deploy` (newest `main` commit with a green image build) or `mise run deploy <sha>` (pin or roll back).
+- Deploy failure, rollback, backup restore, or anything about the host: read `docs/homelab.local.md`.
+- Production runs on the homelab with the real bot token. Run locally with `mise run dev` only: a second instance on the same token creates every job twice.
+- Host details live only in the git-ignored `.env.deploy.local` and `docs/homelab.local.md`; tracked files point to them by name.
