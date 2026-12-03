@@ -30,4 +30,4 @@ Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents
 
 CI (`.github/workflows/docker.yml`) builds the image on every push to `main` and pushes it to Docker Hub as `hadesgod/discord-relay:latest` and `:<sha>`. CI runs no tests; run `mise run test` and `mise run check` locally before pushing.
 
-The homelab host, paths, ports and deploy steps are in `docs/homelab.local.md`. That file is git-ignored; read it before any deploy, and never copy its contents into tracked files.
+Deploy with `mise run deploy` (newest `main` commit with a green image build; waits for a running build) or `mise run deploy <sha>` (pin or roll back). It backs up the data volume, pins `RELAY_TAG`, restarts the container and checks `/healthz` on the host and the public URL. The script is `scripts/deploy.sh`; it reads the host from the git-ignored `.env.deploy.local`. Host details, manual steps and recovery are in the git-ignored `docs/homelab.local.md`; read it when a deploy fails, and never copy either file's contents into tracked files.

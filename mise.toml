@@ -49,3 +49,7 @@ run = [
   "sh -c 'cat .gen/domain.ts .gen/api.ts > ../web/src/lib/api-types.gen.ts'",
   "cd ../.. && bunx vp fmt apps/web/src/lib/api-types.gen.ts",
 ]
+
+[tasks.deploy]
+description = "Deploy a CI-built image to the homelab: `mise run deploy [sha]` (settings in .env.deploy.local)"
+run = "scripts/deploy.sh"
