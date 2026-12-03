@@ -25,3 +25,9 @@ Default five-role vocabulary (`needs-triage`, `needs-info`, `ready-for-agent`, `
 ### Domain docs
 
 Single-context: `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
+
+## Deployment
+
+CI (`.github/workflows/docker.yml`) builds the image on every push to `main` and pushes it to Docker Hub as `hadesgod/discord-relay:latest` and `:<sha>`. CI runs no tests; run `mise run test` and `mise run check` locally before pushing.
+
+The homelab host, paths, ports and deploy steps are in `docs/homelab.local.md`. That file is git-ignored; read it before any deploy, and never copy its contents into tracked files.

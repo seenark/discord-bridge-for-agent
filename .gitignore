@@ -60,3 +60,4 @@ temp
 # Relay
 .codegraph/
 /data/
+*.local.md
